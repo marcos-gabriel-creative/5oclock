@@ -49,6 +49,29 @@ body { background: #000; }
 .ticker-tz { color:rgba(255,200,60,0.55); }
 .pulse-ring { animation:pulse 2s ease-in-out infinite; }
 @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.25;} }
+
+/* Mobile styles */
+.mobile-location { display:none; }
+@media (max-width: 600px) {
+  .map-section { display:none; }
+  .mobile-location {
+    display:flex; align-items:center; justify-content:center; gap:10px;
+    padding:0.75rem 1.25rem;
+    border-bottom:1px solid rgba(255,200,60,0.1);
+    background:#000;
+  }
+  .mobile-dot {
+    width:10px; height:10px; border-radius:50%;
+    background:#ffe066; flex-shrink:0;
+    box-shadow:0 0 8px rgba(255,220,80,0.6);
+    animation:pulse 2s ease-in-out infinite;
+  }
+  .mobile-city-name { font-size:12px; color:rgba(255,200,60,0.6); letter-spacing:0.1em; }
+  .drink-section { flex-direction:column; }
+  .tz-card { width:100%; flex-direction:row; align-items:center; justify-content:space-between; padding:0.75rem 1rem; }
+  .logo-img { width:clamp(140px,70%,220px); }
+  .tagline { font-size:clamp(0.9rem,5vw,1.3rem); }
+}
 </style>
 </head>
 <body>
@@ -60,6 +83,11 @@ body { background: #000; }
       <div class="honest-line" id="honest-line" style="display:none;"></div>
       <div class="live-clock" id="live-clock"></div>
     </div>
+  </div>
+
+  <div class="mobile-location">
+    <div class="mobile-dot"></div>
+    <span class="mobile-city-name" id="mobile-city">Loading...</span>
   </div>
 
   <div class="map-section">
@@ -148,54 +176,172 @@ body { background: #000; }
 </div>
 
 <script>
-const CITIES = [
-  { utc:-12, city:"Baker Island", region:"Pacific", drink:"Pineapple Rum Punch", desc:"Uninhabited but dreamed about. Rum, fresh pineapple, lime — because paradise needs a drink.", cheers:"Cheers!", cheerslang:"the only language here", mapX:30, mapY:280 },
-  { utc:-11, city:"Samoa", region:"South Pacific", drink:"Koko Samoa", desc:"Dark, rich Samoan hot chocolate — thick, roasted, deeply ceremonial. No sugar needed.", cheers:"Manuia!", cheerslang:"Samoan", mapX:67, mapY:295 },
-  { utc:-10, city:"Honolulu", region:"Hawaii, USA", drink:"Mai Tai", desc:"Rum, lime, orgeat, orange curaçao. The definitive Polynesian invitation to slow down.", cheers:"Okole maluna!", cheerslang:"Hawaiian", mapX:95, mapY:195 },
-  { utc:-9, city:"Anchorage", region:"Alaska, USA", drink:"Alaskan Amber", desc:"A malt-forward amber ale born in the Last Frontier. Dark, smooth, slightly nutty.", cheers:"Cheers!", cheerslang:"English", mapX:110, mapY:80 },
-  { utc:-8, city:"Los Angeles", region:"California, USA", drink:"Aperol Spritz", desc:"Bitter orange, prosecco, a splash of soda. The official drink of a golden hour that never ends.", cheers:"Cheers!", cheerslang:"Californian", mapX:118, mapY:155 },
-  { utc:-7, city:"Denver", region:"Colorado, USA", drink:"Whiskey Sour", desc:"Bourbon, lemon, simple syrup, egg white. Rocky Mountain smooth.", cheers:"Cheers!", cheerslang:"English", mapX:143, mapY:145 },
-  { utc:-6, city:"Mexico City", region:"Mexico", drink:"Paloma", desc:"Tequila, grapefruit soda, lime, salt. Mexico's true national cocktail, if you ask a local.", cheers:"¡Salud!", cheerslang:"Spanish", mapX:163, mapY:215 },
-  { utc:-5, city:"New York City", region:"New York, USA", drink:"Manhattan", desc:"Rye whiskey, sweet vermouth, bitters, a cherry. Sophisticated, direct, utterly New York.", cheers:"Cheers!", cheerslang:"English", mapX:190, mapY:130 },
-  { utc:-4, city:"Caracas", region:"Venezuela", drink:"Ron con Papacho", desc:"Venezuelan aged rum over ice with a salt-rimmed glass. The local ritual at day's end.", cheers:"¡Salud!", cheerslang:"Spanish", mapX:218, mapY:248 },
-  { utc:-3, city:"Rio de Janeiro", region:"Brazil", drink:"Caipirinha", desc:"Cachaça, lime, sugar, ice. Brazil's soul in a glass — raw, citrus-forward, impossible to fake.", cheers:"Saúde!", cheerslang:"Portuguese", mapX:247, mapY:330 },
-  { utc:-2, city:"South Georgia", region:"South Atlantic", drink:"Scotch Neat", desc:"An island of glaciers and penguins. No bars, but imaginary scotch tastes extraordinary here.", cheers:"Cheers!", cheerslang:"English", mapX:270, mapY:410 },
-  { utc:-1, city:"Azores", region:"Portugal", drink:"Poncha", desc:"Aguardente de cana, honey, lemon juice. A gut-punch from the Atlantic's front porch.", cheers:"Saúde!", cheerslang:"Portuguese", mapX:363, mapY:120 },
-  { utc:0, city:"London", region:"United Kingdom", drink:"Gin & Tonic", desc:"Crisp London dry gin, tonic water, a wedge of lime. Britain's empire shrank; the G&T endured.", cheers:"Cheers!", cheerslang:"British", mapX:405, mapY:75 },
-  { utc:1, city:"Paris", region:"France", drink:"Kir Royale", desc:"Crème de cassis with Champagne. Effortless elegance. Exactly what 5pm in Paris demands.", cheers:"Santé!", cheerslang:"French", mapX:427, mapY:80 },
-  { utc:2, city:"Milan", region:"Italy", drink:"Negroni", desc:"Equal parts gin, Campari, sweet vermouth. The aperitivo hour distilled into three ingredients.", cheers:"Cin cin!", cheerslang:"Italian", mapX:447, mapY:82 },
-  { utc:3, city:"Nairobi", region:"Kenya", drink:"Dawa", desc:"Vodka, honey, lime, crushed with a honey stick called a dawa — means 'medicine' in Swahili.", cheers:"Maisha marefu!", cheerslang:"Swahili", mapX:510, mapY:255 },
-  { utc:4, city:"Dubai", region:"UAE", drink:"Virgin Mojito", desc:"Mint, lime, sugar, soda water. In the desert heat, elegance doesn't require alcohol.", cheers:"Fi sihhitak!", cheerslang:"Arabic", mapX:548, mapY:170 },
-  { utc:5, city:"Karachi", region:"Pakistan", drink:"Lassi", desc:"Chilled yogurt, rosewater, cardamom. The subcontinent's answer to every hot afternoon.", cheers:"Sanda raho!", cheerslang:"Urdu", mapX:573, mapY:160 },
-  { utc:6, city:"Dhaka", region:"Bangladesh", drink:"Borhani", desc:"Fermented yogurt with mustard seeds, mint, and spice. Tart, cooling, ceremonial.", cheers:"Joy!", cheerslang:"Bengali", mapX:618, mapY:165 },
-  { utc:7, city:"Bangkok", region:"Thailand", drink:"Singha Beer", desc:"Ice-cold lager, a wedge of lime on the rim. The universal signal of day's end in Southeast Asia.", cheers:"Chon gaew!", cheerslang:"Thai", mapX:662, mapY:190 },
-  { utc:8, city:"Hong Kong", region:"China", drink:"Yuanyang", desc:"Half Hong Kong milk tea, half coffee. The city's philosophy: why choose?", cheers:"Yam sing!", cheerslang:"Cantonese", mapX:710, mapY:160 },
-  { utc:9, city:"Tokyo", region:"Japan", drink:"Highball", desc:"Suntory whisky, soda water, served ice-cold in a tall glass. Japanese precision.", cheers:"Kanpai!", cheerslang:"Japanese", mapX:762, mapY:128 },
-  { utc:10, city:"Sydney", region:"Australia", drink:"Espresso Martini", desc:"Vodka, espresso, coffee liqueur. Sydney invented looking sophisticated while buzzed.", cheers:"Cheers, mate!", cheerslang:"Australian", mapX:752, mapY:332 },
-  { utc:11, city:"Noumea", region:"New Caledonia", drink:"Ti Punch", desc:"White rum, lime, cane syrup. The French Pacific's answer: small glass, enormous character.", cheers:"Santé!", cheerslang:"French", mapX:820, mapY:310 },
-  { utc:12, city:"Auckland", region:"New Zealand", drink:"Sauvignon Blanc", desc:"Marlborough's flagship. Grapefruit, passionfruit, cut grass. What the end of the world tastes like.", cheers:"Kia ora!", cheerslang:"Māori", mapX:835, mapY:352 },
-];
+// Each UTC offset has an array of city options. Rotation picks by 10-min slot: deterministic for all viewers.
+const TIMEZONE_SLOTS = {
+  "-12": [
+    { city:"Baker Island", region:"Pacific", drink:"Pineapple Rum Punch", desc:"Uninhabited. Just coral, birds, and the ghost of a rum punch nobody made.", cheers:"…", cheerslang:"nothing. just waves.", mapX:30, mapY:280 }
+  ],
+  "-11": [
+    { city:"Samoa", region:"South Pacific", drink:"Koko Samoa", desc:"Dark, thick, roasted hot chocolate — ceremonial and unsweetened. A drink that demands your full attention.", cheers:"Manuia!", cheerslang:"Samoan", mapX:67, mapY:295 }
+  ],
+  "-10": [
+    { city:"Honolulu", region:"Hawaii, USA", drink:"Mai Tai", desc:"Rum, lime, orgeat, orange curaçao. The definitive Polynesian invitation to stop whatever you're doing.", cheers:"Okole maluna!", cheerslang:"Hawaiian", mapX:95, mapY:195 },
+    { city:"Papeete", region:"Tahiti", drink:"Hinano Lager", desc:"Tahiti's own beer, named after the white tiare flower. Cold, crisp, best consumed watching the lagoon.", cheers:"Manuia!", cheerslang:"Tahitian", mapX:72, mapY:278 },
+    { city:"Hilo", region:"Hawaii, USA", drink:"Blue Hawaii", desc:"Vodka, rum, blue curaçao, pineapple juice. Looks like the ocean. Tastes like the ocean should.", cheers:"Okole maluna!", cheerslang:"Hawaiian", mapX:98, mapY:200 }
+  ],
+  "-9": [
+    { city:"Anchorage", region:"Alaska, USA", drink:"Alaskan Amber", desc:"A malt-forward amber ale born in the Last Frontier. Dark, smooth, slightly nutty.", cheers:"Cheers!", cheerslang:"English", mapX:110, mapY:80 },
+    { city:"Juneau", region:"Alaska, USA", drink:"Spruce Tip Ale", desc:"Brewed with foraged spruce tips — piney, resinous, bracingly wild. Tastes like a hike you survived.", cheers:"Cheers!", cheerslang:"English", mapX:148, mapY:92 },
+    { city:"Fairbanks", region:"Alaska, USA", drink:"Hot Buttered Rum", desc:"Rum, butter, brown sugar, baking spice, hot water. When it's −40° and dark at 3pm, this is not optional.", cheers:"Cheers!", cheerslang:"English", mapX:120, mapY:68 }
+  ],
+  "-8": [
+    { city:"Los Angeles", region:"California, USA", drink:"Aperol Spritz", desc:"Bitter orange, prosecco, a splash of soda. The official drink of a golden hour that never ends.", cheers:"Cheers!", cheerslang:"English", mapX:118, mapY:155 },
+    { city:"San Francisco", region:"California, USA", drink:"Irish Coffee", desc:"Invented here at the Buena Vista. Hot coffee, Irish whiskey, a float of cream. Non-negotiable.", cheers:"Cheers!", cheerslang:"English", mapX:112, mapY:150 },
+    { city:"Vancouver", region:"British Columbia, Canada", drink:"Caesar", desc:"Clamato juice, vodka, hot sauce, Worcestershire, celery salt. Canada's true national cocktail. Underrated worldwide.", cheers:"Cheers!", cheerslang:"English", mapX:128, mapY:102 },
+    { city:"Tijuana", region:"Mexico", drink:"Margarita", desc:"Tequila, lime, triple sec, salt rim. The original. Everything after is a variation.", cheers:"¡Salud!", cheerslang:"Spanish", mapX:117, mapY:175 }
+  ],
+  "-7": [
+    { city:"Denver", region:"Colorado, USA", drink:"Whiskey Sour", desc:"Bourbon, lemon, simple syrup, egg white. Rocky Mountain smooth.", cheers:"Cheers!", cheerslang:"English", mapX:143, mapY:145 },
+    { city:"Phoenix", region:"Arizona, USA", drink:"Tequila Sunrise", desc:"Tequila, OJ, grenadine. Named for the desert it was born in. Best at altitude on a rooftop.", cheers:"Cheers!", cheerslang:"English", mapX:138, mapY:165 },
+    { city:"Salt Lake City", region:"Utah, USA", drink:"Polygamy Porter", desc:"A famously named local dark ale from Wasatch Brewery. Why have just one? Their words, not ours.", cheers:"Cheers!", cheerslang:"English", mapX:140, mapY:138 }
+  ],
+  "-6": [
+    { city:"Mexico City", region:"Mexico", drink:"Paloma", desc:"Tequila, grapefruit soda, lime, salt. Mexico's true national cocktail, if you ask a local.", cheers:"¡Salud!", cheerslang:"Spanish", mapX:163, mapY:215 },
+    { city:"Chicago", region:"Illinois, USA", drink:"Malört", desc:"A Swedish-style bäsk made in Chicago. Tastes like grapefruit rind and regret. Beloved by locals as a test of character.", cheers:"Cheers!", cheerslang:"English", mapX:183, mapY:130 },
+    { city:"Guatemala City", region:"Guatemala", drink:"Quetzalteca Rosa", desc:"Strawberry-flavored aguardiente. Bright pink, deceptively sweet, aggressively strong. Central America's Friday ritual.", cheers:"¡Salud!", cheerslang:"Spanish", mapX:172, mapY:230 }
+  ],
+  "-5": [
+    { city:"New York City", region:"New York, USA", drink:"Manhattan", desc:"Rye whiskey, sweet vermouth, bitters, a cherry. Sophisticated, direct, utterly New York.", cheers:"Cheers!", cheerslang:"English", mapX:190, mapY:130 },
+    { city:"Toronto", region:"Ontario, Canada", drink:"Caesar", desc:"Clamato, vodka, hot sauce, celery salt. Yes, it's Canadian. Yes, it's better than a Bloody Mary. Fight them.", cheers:"Cheers!", cheerslang:"English", mapX:193, mapY:118 },
+    { city:"Bogotá", region:"Colombia", drink:"Aguardiente", desc:"Anise-flavored sugarcane spirit. Colombia's national fuel. You don't sip it — you commit to it.", cheers:"¡Salud!", cheerslang:"Spanish", mapX:207, mapY:263 },
+    { city:"Lima", region:"Peru", drink:"Pisco Sour", desc:"Pisco, lime juice, egg white, bitters. Peru and Chile both claim it. Peru is right.", cheers:"¡Salud!", cheerslang:"Spanish", mapX:213, mapY:310 }
+  ],
+  "-4": [
+    { city:"Caracas", region:"Venezuela", drink:"Ron con Papacho", desc:"Venezuelan aged rum, a splash of cola, served over ice with a salt rim. The local ritual at day's end.", cheers:"¡Salud!", cheerslang:"Spanish", mapX:218, mapY:248 },
+    { city:"Santiago", region:"Chile", drink:"Pisco Sour", desc:"Chilean pisco, lemon, sugar, egg white — a sour as clean and dry as the Atacama.", cheers:"¡Salud!", cheerslang:"Spanish", mapX:230, mapY:378 },
+    { city:"La Paz", region:"Bolivia", drink:"Singani Sour", desc:"Bolivia's highland spirit, distilled from muscat grapes at altitude. Floral, fierce, surprisingly delicate.", cheers:"¡Salud!", cheerslang:"Spanish", mapX:224, mapY:330 }
+  ],
+  "-3": [
+    { city:"Rio de Janeiro", region:"Brazil", drink:"Caipirinha", desc:"Cachaça, lime, sugar, ice. Brazil's soul in a glass — raw, citrus-forward, impossible to fake.", cheers:"Saúde!", cheerslang:"Portuguese", mapX:247, mapY:330 },
+    { city:"Buenos Aires", region:"Argentina", drink:"Fernet con Coca", desc:"Fernet-Branca and Coca-Cola over ice. Argentina's obsession. Half the world's Fernet is consumed here.", cheers:"Salud!", cheerslang:"Spanish", mapX:240, mapY:375 },
+    { city:"São Paulo", region:"Brazil", drink:"Caipiroska", desc:"The vodka cousin of the Caipirinha — muddled lime, sugar, vodka. São Paulo's cosmopolitan answer.", cheers:"Saúde!", cheerslang:"Portuguese", mapX:250, mapY:345 },
+    { city:"Montevideo", region:"Uruguay", drink:"Medio y Medio", desc:"Half sparkling wine, half white wine. Uruguay's gentle aperitif — subtle, relaxed, distinctly Uruguayan.", cheers:"Salud!", cheerslang:"Spanish", mapX:243, mapY:368 }
+  ],
+  "-2": [
+    { city:"South Georgia", region:"South Atlantic", drink:"Scotch Neat", desc:"An island of glaciers, fur seals, and no bars. The penguins don't drink. The researchers definitely do.", cheers:"Squawk!", cheerslang:"penguin", mapX:270, mapY:410 }
+  ],
+  "-1": [
+    { city:"Azores", region:"Portugal", drink:"Poncha", desc:"Aguardente de cana, honey, lemon juice. A gut-punch from the Atlantic's front porch.", cheers:"Saúde!", cheerslang:"Portuguese", mapX:363, mapY:120 },
+    { city:"Praia", region:"Cape Verde", drink:"Grogue", desc:"Cape Verde's sugarcane spirit — artisanal, potent, as deeply rooted as the islands themselves. The national soul in a glass.", cheers:"Sodade!", cheerslang:"Cape Verdean Creole", mapX:388, mapY:195 }
+  ],
+  "0": [
+    { city:"London", region:"United Kingdom", drink:"Gin & Tonic", desc:"Crisp London dry gin, tonic water, a wedge of lime. Britain's empire shrank; the G&T endured.", cheers:"Cheers!", cheerslang:"British", mapX:405, mapY:75 },
+    { city:"Accra", region:"Ghana", drink:"Palm Wine", desc:"Freshly tapped from the palm tree — sweet and slightly fizzy when fresh, quietly intoxicating as it ferments.", cheers:"Akwaaba!", cheerslang:"Twi", mapX:422, mapY:218 },
+    { city:"Reykjavik", region:"Iceland", drink:"Brennivín", desc:"Caraway-flavored aquavit known as 'Black Death.' Iceland's national spirit — stark, herbal, and bracingly honest.", cheers:"Skál!", cheerslang:"Icelandic", mapX:385, mapY:42 },
+    { city:"Lisbon", region:"Portugal", drink:"Ginjinha", desc:"A sour cherry liqueur served in a tiny cup, sometimes with a chocolate shell. Lisbon's sidewalk ritual.", cheers:"Saúde!", cheerslang:"Portuguese", mapX:403, mapY:88 }
+  ],
+  "1": [
+    { city:"Paris", region:"France", drink:"Kir Royale", desc:"Crème de cassis with Champagne. Effortless elegance. Exactly what 5pm in Paris demands.", cheers:"Santé!", cheerslang:"French", mapX:427, mapY:80 },
+    { city:"Berlin", region:"Germany", drink:"Berliner Weisse", desc:"A tart, low-alcohol wheat beer served with a shot of raspberry or woodruff syrup. Berlin's daytime drink.", cheers:"Prost!", cheerslang:"German", mapX:445, mapY:68 },
+    { city:"Lagos", region:"Nigeria", drink:"Zobo Cocktail", desc:"Hibiscus tea — tart, crimson, spiced with ginger and cloves — mixed with gin or rum. West Africa's signature pour.", cheers:"Ẹ jẹ ká mu!", cheerslang:"Yoruba", mapX:422, mapY:228 },
+    { city:"Amsterdam", region:"Netherlands", drink:"Jenever", desc:"The Dutch ancestor of gin — malty, juniper-forward, served in a tulip glass. Sip from the rim without lifting it. That's tradition.", cheers:"Proost!", cheerslang:"Dutch", mapX:430, mapY:65 }
+  ],
+  "2": [
+    { city:"Milan", region:"Italy", drink:"Negroni", desc:"Equal parts gin, Campari, sweet vermouth. The aperitivo hour distilled into three ingredients.", cheers:"Cin cin!", cheerslang:"Italian", mapX:447, mapY:82 },
+    { city:"Athens", region:"Greece", drink:"Ouzo", desc:"Anise-flavored spirit that turns cloudy with water. Best with mezze, sunlight, and no particular agenda.", cheers:"Yamas!", cheerslang:"Greek", mapX:466, mapY:95 },
+    { city:"Johannesburg", region:"South Africa", drink:"Amarula", desc:"Cream liqueur made from the marula fruit — wild, golden, and impossibly smooth. Africa's answer to Baileys.", cheers:"Gesondheid!", cheerslang:"Afrikaans", mapX:480, mapY:345 },
+    { city:"Kyiv", region:"Ukraine", drink:"Horilka", desc:"Ukrainian vodka, often infused with honey and pepper. Shared in small glasses at every table that matters.", cheers:"Budmo!", cheerslang:"Ukrainian", mapX:468, mapY:68 }
+  ],
+  "3": [
+    { city:"Nairobi", region:"Kenya", drink:"Dawa", desc:"Vodka, honey, lime, crushed with a honey stick called a dawa — means 'medicine' in Swahili.", cheers:"Maisha marefu!", cheerslang:"Swahili", mapX:510, mapY:255 },
+    { city:"Riyadh", region:"Saudi Arabia", drink:"Qahwa", desc:"Cardamom-spiced Arabic coffee, pale gold, served in tiny cups. No alcohol — but this is ritual enough.", cheers:"Bism'Allah!", cheerslang:"Arabic", mapX:530, mapY:175 },
+    { city:"Addis Ababa", region:"Ethiopia", drink:"Tej", desc:"Ethiopian honey wine — sweet, murky, fermented with gesho leaves. Ancient. You drink it from a flask-shaped vessel called a berele.", cheers:"Le'tenachin!", cheerslang:"Amharic", mapX:516, mapY:238 },
+    { city:"Moscow", region:"Russia", drink:"Vodka", desc:"Served ice-cold, neat, with a pickle on the side. No explanation needed or wanted.", cheers:"Za zdorovye!", cheerslang:"Russian", mapX:500, mapY:57 }
+  ],
+  "4": [
+    { city:"Dubai", region:"UAE", drink:"Virgin Mojito", desc:"Mint, lime, sugar, soda water. In the desert heat, elegance doesn't require alcohol.", cheers:"Fi sihhitak!", cheerslang:"Arabic", mapX:548, mapY:170 },
+    { city:"Baku", region:"Azerbaijan", drink:"Sharbat", desc:"A sweet, rose-petal-and-saffron drink served chilled. Centuries old, strikingly beautiful, worth the patience.", cheers:"Nuş olsun!", cheerslang:"Azerbaijani", mapX:525, mapY:108 },
+    { city:"Tbilisi", region:"Georgia", drink:"Rkatsiteli", desc:"Georgia invented wine 8,000 years ago. This amber skin-contact wine, aged in clay qvevri, is the proof.", cheers:"Gaumarjos!", cheerslang:"Georgian", mapX:520, mapY:102 }
+  ],
+  "5": [
+    { city:"Karachi", region:"Pakistan", drink:"Rooh Afza Sharbat", desc:"Rose-flavored syrup in cold milk or water. A subcontinent staple — pink, sweet, cooling, and deeply nostalgic.", cheers:"Sanda raho!", cheerslang:"Urdu", mapX:573, mapY:160 },
+    { city:"Tashkent", region:"Uzbekistan", drink:"Koumiss", desc:"Fermented mare's milk — slightly sour, slightly fizzy, deeply Central Asian. An acquired taste with deep roots.", cheers:"Marhamat!", cheerslang:"Uzbek", mapX:565, mapY:118 }
+  ],
+  "6": [
+    { city:"Dhaka", region:"Bangladesh", drink:"Borhani", desc:"Fermented yogurt with mustard seeds, mint, and spice. Tart, cooling, ceremonial.", cheers:"Joy!", cheerslang:"Bengali", mapX:618, mapY:165 },
+    { city:"Almaty", region:"Kazakhstan", drink:"Kumis", desc:"Fermented mare's milk, fizzy and slightly alcoholic. The original nomadic drink of the steppe. Still taken seriously.", cheers:"Densaulyq!", cheerslang:"Kazakh", mapX:582, mapY:110 }
+  ],
+  "7": [
+    { city:"Bangkok", region:"Thailand", drink:"Singha Beer", desc:"Ice-cold lager, a wedge of lime on the rim. The universal signal of day's end in Southeast Asia.", cheers:"Chon gaew!", cheerslang:"Thai", mapX:662, mapY:190 },
+    { city:"Ho Chi Minh City", region:"Vietnam", drink:"Bia Hơi", desc:"Fresh draught beer brewed daily, served in tiny glasses for cents on a plastic stool. The people's drink.", cheers:"Một, hai, ba, dô!", cheerslang:"Vietnamese", mapX:670, mapY:200 },
+    { city:"Jakarta", region:"Indonesia", drink:"Es Cendol", desc:"Coconut milk, palm sugar, pandan jelly — served over ice. Not alcoholic, but this city earns it.", cheers:"Selamat minum!", cheerslang:"Indonesian", mapX:682, mapY:222 },
+    { city:"Hanoi", region:"Vietnam", drink:"Bia Hơi", desc:"Hanoi's own fresh beer — lighter, cheaper, and more communal than anything in a bottle. Served on a corner, among strangers who become friends.", cheers:"Một, hai, ba, dô!", cheerslang:"Vietnamese", mapX:667, mapY:183 }
+  ],
+  "8": [
+    { city:"Hong Kong", region:"China", drink:"Yuanyang", desc:"Half Hong Kong milk tea, half coffee. The city's philosophy: why choose?", cheers:"Yam sing!", cheerslang:"Cantonese", mapX:710, mapY:160 },
+    { city:"Singapore", region:"Singapore", drink:"Singapore Sling", desc:"Gin, cherry liqueur, Cointreau, pineapple juice — invented at the Raffles Hotel in 1915. Still being ordered there.", cheers:"Yam seng!", cheerslang:"Singlish", mapX:692, mapY:218 },
+    { city:"Manila", region:"Philippines", drink:"San Miguel Pale Pilsen", desc:"The Philippines' most beloved beer. Ice-cold, widely available, works with everything. A national institution since 1890.", cheers:"Mabuhay!", cheerslang:"Filipino", mapX:718, mapY:195 },
+    { city:"Shanghai", region:"China", drink:"Baijiu", desc:"Chinese grain spirit, the most consumed alcohol on earth by volume. 50%+ ABV. Toasted in very small glasses for very good reason.", cheers:"Gānbēi!", cheerslang:"Mandarin", mapX:715, mapY:145 }
+  ],
+  "9": [
+    { city:"Tokyo", region:"Japan", drink:"Highball", desc:"Suntory whisky, soda water, served ice-cold in a tall glass. Japanese precision applied to leisure.", cheers:"Kanpai!", cheerslang:"Japanese", mapX:762, mapY:128 },
+    { city:"Seoul", region:"South Korea", drink:"Soju", desc:"Clear rice spirit at ~20% ABV. South Korea's dominant drink — served at every table, refilled constantly, never refused.", cheers:"Geonbae!", cheerslang:"Korean", mapX:740, mapY:132 },
+    { city:"Osaka", region:"Japan", drink:"Doburoku", desc:"Unfiltered cloudy sake — thick, sweet-sour, ancient. The wild, unpolished version of Japan's most refined drink.", cheers:"Kanpai!", cheerslang:"Japanese", mapX:755, mapY:138 }
+  ],
+  "10": [
+    { city:"Sydney", region:"Australia", drink:"Espresso Martini", desc:"Vodka, espresso, coffee liqueur. Sydney invented looking sophisticated while buzzed.", cheers:"Cheers, mate!", cheerslang:"Australian", mapX:752, mapY:332 },
+    { city:"Melbourne", region:"Australia", drink:"Craft IPA", desc:"Melbourne takes its beer seriously — aggressively hopped, locally brewed, debated endlessly. The coffee city's other obsession.", cheers:"Cheers!", cheerslang:"Australian", mapX:755, mapY:342 },
+    { city:"Brisbane", region:"Australia", drink:"XXXX Gold", desc:"Queensland's working-class lager — cold, unpretentious, drunk outdoors with the sun going down. No notes.", cheers:"Cheers!", cheerslang:"Australian", mapX:762, mapY:322 }
+  ],
+  "11": [
+    { city:"Noumea", region:"New Caledonia", drink:"Ti Punch", desc:"White rum, lime, cane syrup. The French Pacific's answer: small glass, enormous character.", cheers:"Santé!", cheerslang:"French", mapX:820, mapY:310 },
+    { city:"Honiara", region:"Solomon Islands", drink:"Kava", desc:"Ground from the kava root, earthy and sedative — a ceremonial drink that numbs the tongue and slows everything down. Shared in a bowl, not a glass.", cheers:"Cheers!", cheerslang:"Pijin English", mapX:800, mapY:268 }
+  ],
+  "12": [
+    { city:"Auckland", region:"New Zealand", drink:"Sauvignon Blanc", desc:"Marlborough's flagship. Grapefruit, passionfruit, cut grass. What the end of the world tastes like.", cheers:"Kia ora!", cheerslang:"Māori", mapX:835, mapY:352 },
+    { city:"Suva", region:"Fiji", drink:"Kava", desc:"Fiji's essential drink — ground pepper root in water, murky brown, mildly sedating. Consumed from a communal bowl called a tanoa.", cheers:"Bula!", cheerslang:"Fijian", mapX:820, mapY:295 },
+    { city:"Wellington", region:"New Zealand", drink:"Pinot Noir", desc:"New Zealand's great red — Central Otago pinot, cool-climate and silky. Wellington drinks it with wind still in its hair.", cheers:"Kia ora!", cheerslang:"Māori", mapX:840, mapY:360 }
+  ]
+};
 
-function getActiveCity() {
+// Flatten for ticker
+const ALL_CITIES = Object.values(TIMEZONE_SLOTS).flat();
+
+function getSlotIndex(cities) {
+  // Deterministic: rotates on 10-minute marks, same for all viewers
+  const tenMinSlot = Math.floor(Date.now() / (10 * 60 * 1000));
+  return tenMinSlot % cities.length;
+}
+
+function getActiveEntry() {
   const now = new Date();
   const utcMinutes = now.getUTCHours() * 60 + now.getUTCMinutes();
   let matches = [];
   for (let offset = -12; offset <= 12; offset++) {
     const lm = ((utcMinutes + offset * 60) % 1440 + 1440) % 1440;
     if (Math.floor(lm / 60) === 17) {
-      const city = CITIES.find(c => c.utc === offset);
-      if (city) matches.push({ city, localMins: lm % 60 });
+      const key = String(offset);
+      const cities = TIMEZONE_SLOTS[key];
+      if (cities) {
+        const city = cities[getSlotIndex(cities)];
+        matches.push({ city: {...city, utc: offset}, localMins: lm % 60 });
+      }
     }
   }
   if (matches.length > 0) return matches.find(m => m.localMins === 0) || matches[0];
+  // Fallback: closest to 5pm
   let best = null, bestDist = Infinity;
   for (let offset = -12; offset <= 12; offset++) {
     const lm = ((utcMinutes + offset * 60) % 1440 + 1440) % 1440;
     const dist = Math.min(Math.abs(lm - 1020), 1440 - Math.abs(lm - 1020));
     if (dist < bestDist) {
       bestDist = dist;
-      const city = CITIES.find(c => c.utc === offset);
-      if (city) best = { city, localMins: lm % 60, localHours: Math.floor(lm / 60), fallback: true };
+      const key = String(offset);
+      const cities = TIMEZONE_SLOTS[key];
+      if (cities) {
+        const city = cities[getSlotIndex(cities)];
+        best = { city: {...city, utc: offset}, localMins: lm % 60, localHours: Math.floor(lm / 60), fallback: true };
+      }
     }
   }
   return best;
@@ -205,21 +351,48 @@ function formatUTC(o) { return o === 0 ? 'UTC+0' : o > 0 ? 'UTC+'+o : 'UTC'+o; }
 
 function buildTicker() {
   const t = document.getElementById('ticker');
-  t.innerHTML = [...CITIES,...CITIES].map(c =>
+  const items = [...ALL_CITIES, ...ALL_CITIES];
+  t.innerHTML = items.map(c =>
     '<div class="ticker-item"><div class="ticker-dot"></div><span class="ticker-tz">'+c.city+'</span><span> → '+c.drink+' · '+c.cheers+'</span></div>'
   ).join('');
 }
 
+let lastCityKey = null;
+
 function updateDisplay() {
   const now = new Date();
-  const r = getActiveCity();
+  const r = getActiveEntry();
   if (!r) return;
   const { city, localMins, localHours, fallback } = r;
   const dh = fallback ? localHours : 17;
   const ms = String(localMins).padStart(2,'0');
+
+  // Fade transition when city changes
+  const cityKey = city.city + city.drink;
+  if (cityKey !== lastCityKey) {
+    const drinkCard = document.querySelector('.drink-card');
+    const tagEl = document.getElementById('tagline');
+    [drinkCard, tagEl].forEach(el => { if(el) { el.style.transition = 'opacity 0.5s'; el.style.opacity = '0'; } });
+    setTimeout(() => {
+      applyDisplay(city, dh, ms, fallback);
+      [drinkCard, tagEl].forEach(el => { if(el) el.style.opacity = '1'; });
+    }, 450);
+    lastCityKey = cityKey;
+  } else {
+    // Just update the clock parts
+    const utcH = String(now.getUTCHours()).padStart(2,'0');
+    const utcM = String(now.getUTCMinutes()).padStart(2,'0');
+    const utcS = String(now.getUTCSeconds()).padStart(2,'0');
+    document.getElementById('live-clock').textContent = 'UTC ' + utcH + ':' + utcM + ':' + utcS;
+    document.getElementById('tz-value').textContent = dh + ':' + ms;
+  }
+}
+
+function applyDisplay(city, dh, ms, fallback) {
+  const now = new Date();
   const tagEl = document.getElementById('tagline');
   const honestEl = document.getElementById('honest-line');
-  if (!fallback && localMins === 0) {
+  if (!fallback && parseInt(ms) === 0) {
     tagEl.textContent = "It's 5:00 in " + city.city;
     honestEl.style.display = 'none';
   } else if (!fallback) {
@@ -238,6 +411,9 @@ function updateDisplay() {
   document.getElementById('tz-value').textContent = dh + ':' + ms;
   document.getElementById('utc-offset').textContent = formatUTC(city.utc);
   document.getElementById('tz-region').textContent = city.region;
+  // Mobile location pill
+  const mobilePill = document.getElementById('mobile-city');
+  if (mobilePill) mobilePill.textContent = city.city + ' · ' + city.region;
   const utcH = String(now.getUTCHours()).padStart(2,'0');
   const utcM = String(now.getUTCMinutes()).padStart(2,'0');
   const utcS = String(now.getUTCSeconds()).padStart(2,'0');
@@ -253,7 +429,14 @@ function updateDisplay() {
 }
 
 buildTicker();
-updateDisplay();
+// Initial display
+const r0 = getActiveEntry();
+if (r0) {
+  const dh = r0.fallback ? r0.localHours : 17;
+  const ms = String(r0.localMins).padStart(2,'0');
+  applyDisplay(r0.city, dh, ms, r0.fallback);
+  lastCityKey = r0.city.city + r0.city.drink;
+}
 setInterval(updateDisplay, 1000);
 </script>
 </body>
